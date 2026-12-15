@@ -13489,6 +13489,7 @@ bool bvhIntersectFogVolumeHit(
   };
   const CATS = ['全部','网络','开关','窗帘','安防','传感','家电'];
   const FONT = '"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif';
+  const DIM_ALPHA = 0.18;
   let open=false, filter='全部', selected=null, hovered=null, tipDev=null;
   let pane, canvas, ctx, panel, listEl, chipsEl, tipEl, btn, lastW=0, lastH=0, lastDpr=1, started=false;
 
@@ -13549,7 +13550,7 @@ bool bvhIntersectFogVolumeHit(
     for(const c of CATS){
       const b=el('button','fs-chip'+(filter===c?' on':'')); b.type='button';
       b.appendChild(el('span',null,c)); b.appendChild(el('b',null,countFor(c)));
-      b.addEventListener('click',()=>{ filter=c; buildChips(); renderList(); });
+      b.addEventListener('click',()=>{ filter=c; if(selected && !visible().some(d=>d.id===selected)) selected=null; buildChips(); renderList(); });
       chipsEl.appendChild(b);
     }
   }
@@ -13569,15 +13570,15 @@ bool bvhIntersectFogVolumeHit(
   }
   function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function selectDevice(id){
-    selected=id;
-    listEl.querySelectorAll('.fs-row').forEach(r=>r.classList.toggle('sel',r.dataset.id===id));
+    selected = selected===id ? null : id;
+    listEl.querySelectorAll('.fs-row').forEach(r=>r.classList.toggle('sel',r.dataset.id===selected));
   }
   function findDev(id){ return DEVICES.find(d=>d.id===id); }
   function setOpen(v){
     open=v;
     panel.classList.toggle('open',open);
     btn.classList.toggle('on',open);
-    if(!open){ if(tipEl) tipEl.style.display='none'; }
+    if(!open){ if(tipEl) tipEl.style.display='none'; if(selected){ selected=null; renderList(); } }
   }
   function init(){
     if(started) return;
@@ -13607,7 +13608,7 @@ bool bvhIntersectFogVolumeHit(
     const close=el('button','fs-close','×'); close.type='button'; close.title='关闭'; close.addEventListener('click',()=>setOpen(false)); head.appendChild(close);
     panel.appendChild(head);
     chipsEl=el('div','fs-chips'); chipsEl.id='fsChips'; panel.appendChild(chipsEl);
-    const hint=el('div','fs-hint','点位叠加在 2D 平面；点击清单中的设备，可在图上高亮定位。'); panel.appendChild(hint);
+    const hint=el('div','fs-hint','点位叠加在 2D 平面；点击清单中的设备可高亮定位，其余点位会自动变淡；再点一次或关闭面板恢复。'); panel.appendChild(hint);
     listEl=el('div','fs-list'); listEl.id='fsList'; panel.appendChild(listEl);
     const note=el('div','fs-note'); note.innerHTML='<b>使用：</b>网络主路由在弱电箱，5 个子路由按 C 档 PoE 面板布点；开关 1.3m、摄像头 2.5–2.7m、水浸贴地、烟感离灶、燃气近表。<br><b>说明：</b>本层为 C 档设备点位叠加，不改变原有硬装/家具；“智能中控”仍是原来的场景演示。施工前请以现场复尺和原水电图为准。';
     panel.appendChild(note);
@@ -13707,7 +13708,14 @@ bool bvhIntersectFogVolumeHit(
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,w,h);
     const list=visible();
-    for(const d of list){ if(d.id!==selected && d.id!==hovered && !(tipDev&&tipDev.id===d.id)){ drawMarker(ctx,d,view.ox+d.pos[0]*view.s,view.oy+d.pos[1]*view.s); } }
+    const dim = selected ? DIM_ALPHA : 1;
+    for(const d of list){
+      if(d.id===selected || d.id===hovered || (tipDev&&tipDev.id===d.id)) continue;
+      ctx.save();
+      ctx.globalAlpha = dim;
+      drawMarker(ctx,d,view.ox+d.pos[0]*view.s,view.oy+d.pos[1]*view.s);
+      ctx.restore();
+    }
     const hi=list.filter(d=>d.id===selected || d.id===hovered || (tipDev&&tipDev.id===d.id));
     for(const d of hi) drawMarker(ctx,d,view.ox+d.pos[0]*view.s,view.oy+d.pos[1]*view.s);
   }

@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f4efe5">
+  <title>Howell's Pages — 小工具与实验</title>
+  <meta name="description" content="Howell 的静态小站：一些打开就能用的小工具和小实验。第一个项目是一套从户型图生成的三室两厅装修设计器。">
+  <meta property="og:title" content="Howell's Pages — 小工具与实验">
+  <meta property="og:description" content="一些打开就能用的小工具和小实验。">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --paper: #f4efe5;
+      --paper-raised: rgba(255, 252, 246, .64);
+      --paper-solid: #fbf7ef;
+      --ink: #26221c;
+      --ink-soft: #6e6558;
+      --ink-faint: #928777;
+      --line: rgba(38, 34, 28, .14);
+      --line-strong: rgba(38, 34, 28, .24);
+      --accent: #d88437;
+      --accent-soft: rgba(216, 132, 55, .18);
+      --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+      --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 86% 4%, rgba(216, 132, 55, .15), transparent 27rem),
+        radial-gradient(circle at 3% 42%, rgba(56, 83, 68, .07), transparent 22rem),
+        var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(38, 34, 28, .42) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(38, 34, 28, .42) 1px, transparent 1px);
+      background-size: 64px 64px;
+      opacity: .055;
+      -webkit-mask-image: linear-gradient(to bottom, #000, transparent 72%);
+      mask-image: linear-gradient(to bottom, #000, transparent 72%);
+    }
+
+    ::selection { background: var(--ink); color: var(--paper); }
+
+    a { color: inherit; }
+
+    a:focus-visible,
+    .skip:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+      border-radius: 4px;
+    }
+
+    .skip {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: var(--paper);
+      text-decoration: none;
+      transform: translateY(-160%);
+      transition: transform .2s ease;
+    }
+
+    .skip:focus { transform: translateY(0); }
+
+    .wrap {
+      width: min(1120px, calc(100% - 48px));
+      margin-inline: auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ---------- top bar ---------- */
+
+    .site-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      letter-spacing: -.01em;
+    }
+
+    .seal {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--ink);
+      color: var(--paper);
+      font-family: var(--serif);
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1;
+      box-shadow: 3px 3px 0 var(--accent-soft);
+    }
+
+    .brand-name {
+      font-family: var(--serif);
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .brand-name span {
+      color: var(--ink-faint);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: .12em;
+      margin-left: 7px;
+      text-transform: uppercase;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: .02em;
+    }
+
+    .nav a {
+      text-decoration: none;
+      color: var(--ink-soft);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: color .2s ease;
+    }
+
+    .nav a:hover { color: var(--ink); }
+
+    .nav .nav-arrow { font-size: 11px; color: var(--accent); }
+
+    /* ---------- hero ---------- */
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr);
+      gap: clamp(28px, 5vw, 76px);
+      align-items: center;
+      padding: clamp(52px, 8vw, 110px) 0 clamp(44px, 6vw, 86px);
+    }
+
+    .eyebrow {
+      margin: 0 0 22px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .eyebrow::before {
+      content: "";
+      display: inline-block;
+      width: 26px;
+      height: 2px;
+      background: currentColor;
+      vertical-align: middle;
+      margin-right: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--serif);
+      font-weight: 600;
+      font-size: clamp(42px, 6.1vw, 78px);
+      line-height: 1.16;
+      letter-spacing: -.04em;
+    }
+
+    h1 .mark {
+      position: relative;
+      display: inline-block;
+      padding: 0 .04em;
+      background-image: linear-gradient(transparent 68%, var(--accent-soft) 68%);
+      background-repeat: no-repeat;
+      background-size: 100% 100%;
+    }
+
+    .lede {
+      max-width: 34em;
+      margin: 28px 0 0;
+      color: var(--ink-soft);
+      font-size: clamp(16px, 1.55vw, 18px);
+      line-height: 1.85;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px 18px;
+      margin-top: 30px;
+      color: var(--ink-faint);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .hero-meta span + span::before {
+      content: "·";
+      margin-right: 18px;
+      color: var(--line-strong);
+    }
+
+    .hero-art {
+      justify-self: end;
+      width: min(100%, 390px);
+      transform: rotate(1.6deg);
+    }
+
+    .plan-card {
+      background: rgba(255, 252, 246, .5);
+      border: 1px solid var(--line);
+      padding: 18px 18px 13px;
+      box-shadow: 18px 20px 0 rgba(38, 34, 28, .045);
+    }
+
+    .plan-card svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      color: var(--ink);
+    }
+
+    .plan-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      margin-top: 11px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+    }
+
+    /* ---------- section heading ---------- */
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 18px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid var(--line-strong);
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -.02em;
+    }
+
+    .section-head .count {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .12em;
+      color: var(--ink-faint);
+    }
+
+    /* ---------- project card ---------- */
+
+    .project-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
+      margin-top: 26px;
+      overflow: hidden;
+      background: var(--paper-raised);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      text-decoration: none;
+      box-shadow: 0 30px 70px -50px rgba(38, 34, 28, .55);
+      transition: transform .35s cubic-bezier(.2, .7, .2, 1), border-color .35s ease, box-shadow .35s ease, background .35s ease;
+    }
+
+    .project-card:hover {
+      transform: translateY(-5px);
+      border-color: rgba(216, 132, 55, .5);
+      background: rgba(255, 252, 246, .8);
+      box-shadow: 0 40px 80px -48px rgba(38, 34, 28, .6);
+    }
+
+    .shot {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100%;
+      padding: 26px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 25% 20%, rgba(216, 132, 55, .14), transparent 44%),
+        linear-gradient(145deg, #e9e0d1 0%, #f2ebdf 55%, #e5d9c6 100%);
+      border-right: 1px solid var(--line);
+    }
+
+    .shot::before {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border: 1px solid rgba(38, 34, 28, .13);
+      pointer-events: none;
+    }
+
+    .shot img {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      border: 1px solid rgba(38, 34, 28, .16);
+      box-shadow: 0 22px 40px -20px rgba(38, 34, 28, .42);
+      transform: rotate(-1.2deg);
+      transition: transform .5s cubic-bezier(.2, .7, .2, 1);
+    }
+
+    .project-card:hover .shot img { transform: rotate(0deg) scale(1.018); }
+
+    .stamp {
+      position: absolute;
+      top: 30px;
+      left: 30px;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: var(--paper);
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+
+    .stamp::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .project-body {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 28px;
+      padding: clamp(25px, 3.4vw, 42px);
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .tags span {
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--ink-faint);
+      background: rgba(255, 252, 246, .5);
+      font-size: 10.5px;
+      line-height: 1.2;
+      letter-spacing: .02em;
+    }
+
+    .project-body h3 {
+      margin: 13px 0 0;
+      font-family: var(--serif);
+      font-size: clamp(24px, 2.8vw, 35px);
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -.035em;
+    }
+
+    .project-body p {
+      margin: 15px 0 0;
+      color: var(--ink-soft);
+      font-size: 14px;
+      line-height: 1.82;
+    }
+
+    .features {
+      display: grid;
+      gap: 9px;
+      margin: 24px 0 0;
+      padding: 0;
+      list-style: none;
+      color: var(--ink-soft);
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+
+    .features li {
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+    }
+
+    .features li::before {
+      content: "+";
+      flex: 0 0 auto;
+      margin-top: -.08em;
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .go {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 13px;
+      font-weight: 650;
+      letter-spacing: .01em;
+    }
+
+    .go .circle {
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+      color: var(--ink);
+      font-size: 15px;
+      line-height: 1;
+      transition: background .25s ease, border-color .25s ease, color .25s ease, transform .35s cubic-bezier(.2, .7, .2, 1);
+    }
+
+    .project-card:hover .go .circle {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      transform: rotate(45deg);
+    }
+
+    /* ---------- note ---------- */
+
+    .note {
+      display: grid;
+      grid-template-columns: 90px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+      margin: clamp(60px, 9vw, 118px) 0 0;
+      padding: 24px 0 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .note-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .13em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .note p {
+      max-width: 52em;
+      margin: 0;
+      color: var(--ink-soft);
+      font-size: 14px;
+      line-height: 1.85;
+    }
+
+    /* ---------- footer ---------- */
+
+    .site-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+      margin-top: 54px;
+      padding: 22px 0 30px;
+      border-top: 1px solid var(--line);
+      color: var(--ink-faint);
+      font-family: var(--mono);
+      font-size: 9.5px;
+      letter-spacing: .07em;
+      line-height: 1.6;
+      text-transform: uppercase;
+    }
+
+    .site-foot a {
+      text-decoration: none;
+      color: var(--ink-soft);
+      border-bottom: 1px solid var(--line-strong);
+    }
+
+    .site-foot a:hover { color: var(--ink); border-color: var(--accent); }
+
+    /* ---------- entrance (no JS) ---------- */
+
+    @media (prefers-reduced-motion: no-preference) {
+      .reveal {
+        animation: rise .75s cubic-bezier(.2, .7, .2, 1) both;
+      }
+
+      .reveal:nth-child(2) { animation-delay: .08s; }
+      .reveal:nth-child(3) { animation-delay: .16s; }
+      .reveal:nth-child(4) { animation-delay: .24s; }
+
+      @keyframes rise {
+        from { opacity: 0; transform: translateY(16px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+    }
+
+    @media (max-width: 880px) {
+      .hero {
+        grid-template-columns: 1fr;
+        padding-top: 58px;
+      }
+
+      .hero-art {
+        justify-self: start;
+        width: min(100%, 360px);
+        margin-top: 10px;
+      }
+
+      .project-card { grid-template-columns: 1fr; }
+
+      .shot {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        padding: 22px;
+      }
+
+      .shot::before { inset: 12px; }
+
+      .project-body { padding: 28px; }
+    }
+
+    @media (max-width: 600px) {
+      .wrap { width: min(100% - 32px, 1120px); }
+
+      .site-head { padding: 16px 0; }
+
+      .brand-name span { display: none; }
+
+      .nav { gap: 16px; font-size: 12px; }
+
+      h1 { font-size: clamp(38px, 12vw, 54px); }
+
+      .lede { margin-top: 22px; font-size: 15.5px; }
+
+      .hero { padding-bottom: 44px; }
+
+      .hero-meta { gap: 7px 11px; font-size: 9px; }
+
+      .hero-meta span + span::before { margin-right: 11px; }
+
+      .plan-card { padding: 13px 13px 10px; }
+
+      .shot { padding: 16px; }
+
+      .shot::before { inset: 9px; }
+
+      .stamp { top: 20px; left: 20px; }
+
+      .project-body { padding: 24px 22px 25px; }
+
+      .project-body p { font-size: 13.5px; }
+
+      .note { grid-template-columns: 1fr; gap: 6px; margin-top: 58px; }
+
+      .site-foot { margin-top: 36px; flex-direction: column; align-items: flex-start; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">跳到主要内容</a>
+
+  <div class="wrap">
+    <header class="site-head">
+      <a class="brand" href="./" aria-label="Howell's Pages 首页">
+        <span class="seal" aria-hidden="true">H</span>
+        <span class="brand-name">Howell&rsquo;s Pages <span>static notes</span></span>
+      </a>
+      <nav class="nav" aria-label="主导航">
+        <a href="#projects">项目</a>
+        <a href="https://github.com/Howell-Zhang" target="_blank" rel="noopener noreferrer">GitHub <span class="nav-arrow" aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy reveal">
+          <p class="eyebrow">Small tools, made to be opened</p>
+          <h1 id="hero-title">把好玩的想法，<br>做成能打开的<span class="mark">网页</span>。</h1>
+          <p class="lede">这里放一些自己做的小工具和小实验，托管在 GitHub Pages 上。不用登录，不用安装，点开就能用。</p>
+          <div class="hero-meta" aria-label="站点特性">
+            <span>01 个项目</span>
+            <span>纯静态</span>
+            <span>浏览器本地保存</span>
+          </div>
+        </div>
+
+        <div class="hero-art reveal" aria-hidden="true">
+          <div class="plan-card">
+            <svg viewBox="0 0 360 360" fill="none" role="presentation">
+              <g stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
+                <rect x="42" y="56" width="276" height="250"/>
+                <path d="M132 56v96h88V56M132 152h88v154M220 152v154M42 206h90M270 206h48M132 246h88"/>
+                <path d="M70 56v-10M314 204v44M42 112h-9M220 306h82"/>
+              </g>
+              <g stroke="currentColor" stroke-width="1" opacity=".5">
+                <path d="M42 56h276v250H42z" stroke-dasharray="2 6" transform="translate(10 10)"/>
+              </g>
+              <g fill="#d88437">
+                <circle cx="86" cy="116" r="5"/>
+                <circle cx="175" cy="118" r="5"/>
+                <circle cx="254" cy="91" r="5"/>
+                <circle cx="182" cy="222" r="5"/>
+                <circle cx="283" cy="216" r="5"/>
+                <circle cx="250" cy="282" r="5"/>
+              </g>
+              <g stroke="#d88437" stroke-width="1.1" stroke-dasharray="2.5 5" opacity=".82">
+                <path d="M86 116 175 118 254 91"/>
+                <path d="M175 118 182 222 283 216"/>
+                <path d="M182 222 250 282"/>
+              </g>
+              <g fill="currentColor" font-family="ui-monospace, Menlo, monospace" font-size="9" letter-spacing="1.4">
+                <text x="57" y="79">KITCHEN</text>
+                <text x="151" y="79">LIVING</text>
+                <text x="245" y="79">BED</text>
+                <text x="153" y="177">HALL</text>
+                <text x="244" y="238">BED</text>
+                <text x="60" y="235">BATH</text>
+              </g>
+              <g fill="#d88437" font-family="ui-monospace, Menlo, monospace" font-size="8" letter-spacing="1.2">
+                <text x="242" y="320">3D · SMART HOME</text>
+              </g>
+            </svg>
+            <div class="plan-caption">
+              <span>Fig. 01 — 一张户型图</span>
+              <span>点击下方开始</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="projects" aria-labelledby="projects-title">
+        <div class="section-head reveal">
+          <h2 id="projects-title">项目 <span lang="en">/ Projects</span></h2>
+          <span class="count">01 — 01</span>
+        </div>
+
+        <a class="project-card reveal" href="floorplan-designer/" aria-label="打开三室两厅两卫装修设计器">
+          <div class="shot">
+            <span class="stamp">Live</span>
+            <img src="floorplan-designer/preview.png" width="1600" height="1000" alt="装修设计器截图：3D 鸟瞰户型、旗舰全屋智能设备面板与联动控制" decoding="async">
+          </div>
+          <div class="project-body">
+            <div>
+              <div class="tags">
+                <span>户型设计</span>
+                <span>3D 漫游</span>
+                <span>智能中控</span>
+              </div>
+              <h3>三室两厅两卫 · 装修设计器</h3>
+              <p>从一张户型图开始的交互式家装设计器。它把 2D 平面、3D 鸟瞰与漫游、家具布置、水电点位、报价和智能家居控制放进了一个网页里。</p>
+              <ul class="features">
+                <li>2D 平面 / 3D 鸟瞰 / 漫游 / 720° 全景</li>
+                <li>家具、水电、顶面、铺装分层编辑</li>
+                <li>63 台旗舰档设备与 9 个场景联动</li>
+                <li>单文件 HTML，数据只保存在你的浏览器</li>
+              </ul>
+            </div>
+            <span class="go">打开设计器 <span class="circle" aria-hidden="true">→</span></span>
+          </div>
+        </a>
+      </section>
+
+      <section class="note reveal" aria-label="关于本站">
+        <span class="note-label">Note</span>
+        <p>没有后端，也没有数据库。这里的每个页面，都是一份可以右键“另存为”的 HTML。</p>
+      </section>
+    </main>
+
+    <footer class="site-foot">
+      <span>&copy; 2026 Howell&rsquo;s Pages</span>
+      <span>Static, quietly hosted on <a href="https://github.com/Howell-Zhang/Pages" target="_blank" rel="noopener noreferrer">GitHub Pages</a></span>
+    </footer>
+  </div>
+</body>
+</html>
